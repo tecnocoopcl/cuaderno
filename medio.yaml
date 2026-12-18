@@ -1,0 +1,10 @@
+# medio.yaml: Cuaderno es una web estática (nginx). Se publica con
+# git push medio main y queda en https://cuaderno.tecnocooperativa.cl
+nombre: cuaderno
+puerto: 8080
+salud: /
+recursos: { cpu: 0.1, memoria: 32Mi }
+politicas:
+  clase: siempre
+  min-instancias: 1
+ramas: [main]

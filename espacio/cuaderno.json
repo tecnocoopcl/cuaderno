@@ -1,0 +1,31 @@
+{
+  "id": "cuaderno",
+  "name": "Cuaderno",
+  "version": "0.1.0",
+  "origin": "https://cuaderno.tecnocooperativa.cl",
+  "entry": "/",
+  "icon": "cuaderno.svg",
+  "sdk": "^0.3.0",
+  "trusted": false,
+  "capabilities": {
+    "solid": {
+      "container": "Documentos/Cuaderno/",
+      "modes": [
+        "read",
+        "append",
+        "write"
+      ]
+    },
+    "profile": "none",
+    "ui": [
+      "confirm",
+      "notify"
+    ],
+    "files": false,
+    "share": false,
+    "media": [
+      "camera",
+      "microphone"
+    ]
+  }
+}
