@@ -1,20 +1,23 @@
 import { useState } from 'react';
 import { editarDia } from '../cuaderno/indice';
-import { etiquetaCorta, hoy, tituloDia } from '../cuaderno/pagina';
+import { esFecha, etiquetaDe, hoy, tituloDe } from '../cuaderno/pagina';
+import { inline } from '../cuaderno/markdown';
 import { avisar } from '../pod/solid';
-import { hrefDia, Link } from '../ruta';
+import { hrefDe, Link } from '../ruta';
 
 /**
  * Tareas sin marcar de días anteriores a `hasta`, de la más vieja a la más
- * nueva. Cada una recuerda su día y su posición para poder marcarla allá.
+ * nueva, y después las de las páginas sueltas, que no tienen día. Cada una
+ * recuerda su página y su posición para poder marcarla allá.
  */
 export function pendientesDe(paginas, hasta) {
   const lista = [];
   for (const [fecha, bloques] of paginas) {
-    if (fecha >= hasta) continue;
+    if (esFecha(fecha) && fecha >= hasta) continue;
     bloques.forEach((b, indice) => b.tipo === 'tarea' && !b.hecha && lista.push({ fecha, indice, bloque: b }));
   }
-  return lista.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.indice - b.indice);
+  const orden = (p) => (esFecha(p.fecha) ? `0${p.fecha}` : `1${p.fecha}`);
+  return lista.sort((a, b) => orden(a).localeCompare(orden(b), 'es') || a.indice - b.indice);
 }
 
 /** ¿El bloque en esa posición sigue siendo la misma tarea pendiente? */
@@ -34,7 +37,7 @@ export function Pendientes({ cuaderno, indice }) {
     try {
       const bloques = await editarDia(cuaderno, p.fecha, (bs) => (sigueAhi(bs, p) ? accion(bs) : null));
       if (bloques) indice.actualizar(p.fecha, bloques);
-      else avisar('Esa tarea cambió en su día; vuelve a mirarla allá.', 'error');
+      else avisar(`Esa tarea cambió en ${esFecha(p.fecha) ? 'su día' : 'su página'}; vuelve a mirarla allá.`, 'error');
       return Boolean(bloques);
     } catch (err) {
       avisar(err.message, 'error');
@@ -60,16 +63,16 @@ export function Pendientes({ cuaderno, indice }) {
     <article className="pagina">
       <header className="pagina__cabeza">
         <h1 className="pagina__titulo">Pendientes</h1>
-        <p className="pagina__bajada">Tareas sin marcar de días anteriores.</p>
+        <p className="pagina__bajada">Tareas sin marcar de días anteriores y de tus páginas.</p>
       </header>
       {indice.dias === null ? (
         <p className="pagina__vacia">Leyendo el cuaderno…</p>
       ) : porDia.length === 0 ? (
-        <p className="pagina__vacia">No quedan tareas pendientes de días anteriores.</p>
+        <p className="pagina__vacia">No quedan tareas pendientes de días anteriores ni de tus páginas.</p>
       ) : (
         porDia.map((g) => (
           <section key={g.fecha} className="pendientes__dia">
-            <h2><Link href={hrefDia(g.fecha)} title={tituloDia(g.fecha)}>{etiquetaCorta(g.fecha)}</Link></h2>
+            <h2><Link href={hrefDe(g.fecha)} title={tituloDe(g.fecha)}>{etiquetaDe(g.fecha)}</Link></h2>
             <ul className="bloques">
               {g.tareas.map((p) => {
                 const ocupada = ocupadas.has(`${p.fecha}:${p.indice}`);
@@ -78,7 +81,7 @@ export function Pendientes({ cuaderno, indice }) {
                     <span className="bloque__hora">{p.bloque.hora ?? ''}</span>
                     <div className="bloque__cuerpo">
                       <input type="checkbox" className="bloque__casilla" checked={false} disabled={ocupada} aria-label="Marcar como hecha" onChange={() => marcar(p)} />
-                      <span className="bloque__texto">{p.bloque.texto}</span>
+                      <span className="bloque__texto">{inline(p.bloque.texto.replace(/\n/g, ' '))}</span>
                     </div>
                   </li>
                 );

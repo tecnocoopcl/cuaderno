@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { esMedio, etiquetas, extensionPara, horaDe, hoy, nuevoId, rutaMedio, sumarDias, tipoDeMedio, tituloDia } from '../cuaderno/pagina';
+import { esFecha, esMedio, etiquetas, extensionPara, horaDe, hoy, nuevoId, rutaMedio, sumarDias, tipoDeMedio, tituloDe } from '../cuaderno/pagina';
 import { useDia } from '../cuaderno/useDia';
 import { avisar, confirmar } from '../pod/solid';
 import { hrefDia, Link } from '../ruta';
@@ -19,7 +19,10 @@ function tipoDeArchivo(archivo) {
   return tipoDeMedio(archivo.name);
 }
 
-export function Pagina({ cuaderno, fecha, indice }) {
+/** Un día o una página suelta: `id` es la fecha o el nombre. */
+export function Pagina({ cuaderno, id, indice }) {
+  const fecha = id;
+  const esDia = esFecha(id);
   const dia = useDia(cuaderno, fecha, { alCrear: indice.agregarDia });
   const { bloques, cambiar } = dia;
   const [grabando, setGrabando] = useState(null); // 'imagen' | 'sonido' | 'video'
@@ -33,7 +36,8 @@ export function Pagina({ cuaderno, fecha, indice }) {
     if (!dia.cargando && !dia.error) actualizar(fecha, bloques);
   }, [actualizar, fecha, bloques, dia.cargando, dia.error]);
 
-  // Solo los días de hoy anotan la hora: en un día pasado sería la de ahora.
+  // Solo los días de hoy anotan la hora: en un día pasado sería la de ahora,
+  // y una página suelta no es de ningún día.
   const horaNueva = () => (esHoy ? horaDe(new Date()) : null);
 
   const agregar = (bloque) => cambiar((bs) => [...bs, { id: nuevoId(), ...bloque }]);
@@ -104,23 +108,29 @@ export function Pagina({ cuaderno, fecha, indice }) {
     >
       <header className="pagina__cabeza">
         <div className="pagina__navegar">
-          <Link href={hrefDia(sumarDias(fecha, -1))} className="boton-icono" aria-label="Día anterior"><Icono nombre="anterior" /></Link>
-          <Link href={hrefDia(sumarDias(fecha, 1))} className="boton-icono" aria-label="Día siguiente"><Icono nombre="siguiente" /></Link>
+          {esDia && <Link href={hrefDia(sumarDias(fecha, -1))} className="boton-icono" aria-label="Día anterior"><Icono nombre="anterior" /></Link>}
+          {esDia && <Link href={hrefDia(sumarDias(fecha, 1))} className="boton-icono" aria-label="Día siguiente"><Icono nombre="siguiente" /></Link>}
           {!esHoy && <Link href={hrefDia(hoy())} className="boton boton--chico">Hoy</Link>}
         </div>
-        <h1 className="pagina__titulo">{tituloDia(fecha)}</h1>
+        <h1 className="pagina__titulo">{tituloDe(fecha)}</h1>
         {etiquetasDelDia.length > 0 && (
           <p className="pagina__etiquetas">{etiquetasDelDia.map((t) => <span key={t} className="etiqueta">#{t}</span>)}</p>
         )}
       </header>
 
-      {dia.error && <p className="error" role="alert">No se pudo leer este día: {dia.error}</p>}
+      {dia.error && <p className="error" role="alert">No se pudo leer {esDia ? 'este día' : 'esta página'}: {dia.error}</p>}
       {dia.cargando ? (
         <p className="pagina__vacia">Abriendo…</p>
       ) : (
         <>
           {bloques.length === 0 && (
-            <p className="pagina__vacia">{esHoy ? 'Escribe lo que viene, anota una tarea o graba lo que estás oyendo.' : 'Este día está en blanco.'}</p>
+            <p className="pagina__vacia">
+              {!esDia
+                ? 'Página en blanco. Escribe ideas en Markdown, anota tareas, pega enlaces o adjunta imágenes, sonidos y videos.'
+                : esHoy
+                  ? 'Escribe lo que viene, anota una tarea o graba lo que estás oyendo.'
+                  : 'Este día está en blanco.'}
+            </p>
           )}
           <ul className="bloques">
             {bloques.map((b, i) => (
@@ -152,6 +162,7 @@ export function Pagina({ cuaderno, fecha, indice }) {
       <Captura
         deshabilitada={dia.cargando || Boolean(dia.error)}
         subiendo={subiendo}
+        esDia={esDia}
         onTexto={(texto, tarea) => agregar(tarea ? { tipo: 'tarea', hecha: false, hora: null, texto } : { tipo: 'texto', hora: horaNueva(), texto })}
         onGrabar={setGrabando}
         onArchivos={agregarArchivos}
@@ -160,7 +171,7 @@ export function Pagina({ cuaderno, fecha, indice }) {
   );
 }
 
-function Captura({ deshabilitada, subiendo, onTexto, onGrabar, onArchivos }) {
+function Captura({ deshabilitada, subiendo, esDia, onTexto, onGrabar, onArchivos }) {
   const [texto, setTexto] = useState('');
   const [tarea, setTarea] = useState(false);
   const campo = useRef(null);
@@ -192,8 +203,8 @@ function Captura({ deshabilitada, subiendo, onTexto, onGrabar, onArchivos }) {
         rows={1}
         value={texto}
         disabled={deshabilitada}
-        aria-label={tarea ? 'Nueva tarea' : 'Escribir en el día'}
-        placeholder={tarea ? 'Nueva tarea' : 'Escribe y presiona Enter, o suelta aquí un archivo'}
+        aria-label={tarea ? 'Nueva tarea' : esDia ? 'Escribir en el día' : 'Escribir en la página'}
+        placeholder={tarea ? 'Nueva tarea' : 'Escribe en Markdown y presiona Enter, o suelta aquí un archivo'}
         onChange={(e) => setTexto(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {

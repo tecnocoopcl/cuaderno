@@ -1,6 +1,7 @@
-// Una página del cuaderno es un día: un archivo Markdown
-// (Documentos/Cuaderno/AAAA-MM-DD.md) que se lee igual en Notas, Escribir o
-// cualquier editor. La app lo ve como una lista de bloques; cada bloque es un
+// Una página del cuaderno es un día (Documentos/Cuaderno/AAAA-MM-DD.md) o una
+// página suelta con nombre (Documentos/Cuaderno/Ideas.md): un archivo Markdown
+// que se lee igual en Notas, Escribir o cualquier editor. La app nombra cada
+// página por su «id»: la fecha o el nombre. La app lo ve como una lista de bloques; cada bloque es un
 // ítem de lista:
 //
 //   # Jueves 17 de diciembre de 2026
@@ -14,7 +15,7 @@
 //
 // Lo que no es un ítem de lista (párrafos escritos en otro editor) se
 // conserva tal cual como bloque «libre», para no perder nada al reescribir.
-// El título se regenera desde la fecha.
+// El título se regenera desde la fecha o el nombre.
 
 const EXT_IMAGEN = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'heic', 'heif', 'svg'];
 const EXT_SONIDO = ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'flac', 'aac'];
@@ -116,9 +117,9 @@ function lineaDeItem(b) {
   return `${hora}${texto}`;
 }
 
-/** Bloques → Markdown del día. */
-export function escribirPagina(fecha, bloques) {
-  const partes = [`# ${tituloDia(fecha)}`];
+/** Bloques → Markdown de la página (un día o una página suelta). */
+export function escribirPagina(id, bloques) {
+  const partes = [`# ${tituloDe(id)}`];
   let lista = [];
   const cerrarLista = () => {
     if (lista.length) partes.push(lista.join('\n'));
@@ -181,6 +182,33 @@ export function etiquetaCorta(fecha) {
   return `${mayuscula(dia)} ${d.getDate()}`;
 }
 
+// --- Páginas sueltas: nombradas, sin fecha ---
+
+export const esSuelta = (id) => typeof id === 'string' && id !== '' && !esFecha(id);
+
+/**
+ * El nombre de una página suelta, listo para ser su archivo, o null si no
+ * sirve: vacío, con barras, con forma de fecha o empezando con punto.
+ */
+export function nombreDePagina(entrada) {
+  const nombre = String(entrada ?? '').replace(/\s+/g, ' ').trim();
+  if (!nombre || nombre.length > 80 || /[/\\]/.test(nombre) || nombre.startsWith('.') || esFecha(nombre)) return null;
+  return nombre;
+}
+
+/** Título de una página: la fecha larga o el nombre. */
+export const tituloDe = (id) => (esFecha(id) ? tituloDia(id) : id);
+
+/** Etiqueta corta para listas: «Mié 17» o el nombre. */
+export const etiquetaDe = (id) => (esFecha(id) ? etiquetaCorta(id) : id);
+
+/** Carpeta de medios de una página: la fecha, o el nombre sin espacios ni tildes. */
+export function carpetaMedios(id) {
+  if (esFecha(id)) return id;
+  const slug = id.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `pagina-${slug || 'sin-nombre'}`;
+}
+
 export function mesDe(fecha) {
   return mayuscula(aFecha(fecha).toLocaleDateString('es-CL', { month: 'long', year: 'numeric' }));
 }
@@ -190,9 +218,11 @@ export function mesDe(fecha) {
  * medios/2026-12-17/120500-sonido.webm. El tipo va en el nombre porque un
  * .webm puede ser sonido o video.
  */
-export function rutaMedio(fecha, fechaHora, tipo, ext) {
+export function rutaMedio(id, fechaHora, tipo, ext) {
   const hhmmss = `${dos(fechaHora.getHours())}${dos(fechaHora.getMinutes())}${dos(fechaHora.getSeconds())}`;
-  return `medios/${fecha}/${hhmmss}-${tipo}.${ext}`;
+  // En una página suelta el día también va en el nombre: no tiene fecha propia.
+  const prefijo = esFecha(id) ? '' : `${fechaDe(fechaHora).replaceAll('-', '')}-`;
+  return `medios/${carpetaMedios(id)}/${prefijo}${hhmmss}-${tipo}.${ext}`;
 }
 
 /** Extensión para un tipo MIME (o el nombre del archivo, si lo trae). */

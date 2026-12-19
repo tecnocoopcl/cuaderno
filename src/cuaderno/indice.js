@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { escribirPagina, leerPagina } from './pagina';
+import { escribirPagina, esFecha, leerPagina } from './pagina';
 import { ConflictoPod } from '../pod/cuaderno';
 
 // Todas las páginas leídas, para lo que cruza días: los puntos de la lista
@@ -10,14 +10,16 @@ const EN_PARALELO = 6;
 
 export function useIndice(cuaderno) {
   const [dias, setDias] = useState(null); // fechas con página, más nueva primero
-  const [paginas, setPaginas] = useState(() => new Map()); // fecha → bloques
+  const [sueltas, setSueltas] = useState(null); // páginas con nombre, por nombre
+  const [paginas, setPaginas] = useState(() => new Map()); // id (fecha o nombre) → bloques
   const [error, setError] = useState(null);
 
   const leerTodo = useCallback(async () => {
     try {
-      const fechas = await cuaderno.listarDias();
+      const { dias: fechas, sueltas: nombres } = await cuaderno.listar();
       setDias(fechas);
-      const cola = [...fechas];
+      setSueltas(nombres);
+      const cola = [...nombres, ...fechas];
       const trabajar = async () => {
         while (cola.length) {
           const fecha = cola.shift();
@@ -42,7 +44,8 @@ export function useIndice(cuaderno) {
           else n.delete(fecha);
           return n;
         });
-        setDias((d) => (pod && d && !d.includes(fecha) ? [...d, fecha].sort().reverse() : d));
+        if (esFecha(fecha)) setDias((d) => (pod && d && !d.includes(fecha) ? [...d, fecha].sort().reverse() : d));
+        else setSueltas((s) => conSuelta(s, fecha, Boolean(pod)));
       }
     });
     return quitar;
@@ -53,11 +56,21 @@ export function useIndice(cuaderno) {
     setPaginas((p) => (p.get(fecha) === bloques ? p : new Map(p).set(fecha, bloques)));
   }, []);
 
-  const agregarDia = useCallback((fecha) => {
-    setDias((d) => (d && !d.includes(fecha) ? [...d, fecha].sort().reverse() : d));
+  /** Un día o una página suelta recién creada entra a la lista sin releer el cuaderno. */
+  const agregarDia = useCallback((id) => {
+    if (esFecha(id)) setDias((d) => (d && !d.includes(id) ? [...d, id].sort().reverse() : d));
+    else setSueltas((s) => conSuelta(s, id, true));
   }, []);
 
-  return { dias, paginas, error, actualizar, agregarDia, recargar: leerTodo };
+  return { dias, sueltas, paginas, error, actualizar, agregarDia, recargar: leerTodo };
+}
+
+/** La lista de páginas sueltas con `nombre` puesto o quitado, siempre por nombre. */
+function conSuelta(lista, nombre, esta) {
+  if (!lista) return lista;
+  if (esta === lista.includes(nombre)) return lista;
+  const nueva = esta ? [...lista, nombre] : lista.filter((n) => n !== nombre);
+  return nueva.sort((a, b) => a.localeCompare(b, 'es'));
 }
 
 /**

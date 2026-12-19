@@ -1,17 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { esMedio } from '../cuaderno/pagina';
+import { Markdown } from '../cuaderno/markdown';
 import { Medio } from './Medio';
 
 const NOMBRE = { imagen: 'imagen', sonido: 'sonido', video: 'video', tarea: 'tarea', texto: 'texto', libre: 'párrafo' };
-
-/** Texto con las #etiquetas resaltadas. */
-function TextoConEtiquetas({ texto }) {
-  const partes = texto.split(/((?:^|[\s(])#[\p{L}\p{N}_-]+)/u);
-  return partes.map((p, i) => {
-    const m = p.match(/^([\s(]?)(#[\p{L}\p{N}_-]+)$/u);
-    return m ? <span key={i}>{m[1]}<span className="etiqueta">{m[2]}</span></span> : p;
-  });
-}
 
 /** Campo que crece con el texto. Enter guarda, Mayús+Enter salta de línea, Esc cancela. */
 export function CampoTexto({ valor, onGuardar, onCancelar, placeholder, etiqueta }) {
@@ -80,13 +72,22 @@ export function Bloque({ bloque, mostrarHora, cuaderno, onCambiar, onBorrar }) {
       onCancelar={() => setEditando(false)}
     />
   ) : (
-    <button
-      type="button"
+    // No es un <button>: adentro puede haber enlaces, que se abren sin editar.
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={bloque.texto ? undefined : medio ? 'Agregar epígrafe' : 'Editar'}
       className={`bloque__texto${bloque.tipo === 'tarea' && bloque.hecha ? ' hecha' : ''}${medio ? ' bloque__epigrafe' : ''}${!bloque.texto ? ' vacio' : ''}`}
-      onClick={() => setEditando(true)}
+      onClick={(e) => !e.target.closest('a') && setEditando(true)}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          setEditando(true);
+        }
+      }}
     >
-      {bloque.texto ? <TextoConEtiquetas texto={bloque.texto} /> : medio ? 'Agregar epígrafe' : ' '}
-    </button>
+      {bloque.texto ? <Markdown texto={bloque.texto} /> : medio ? 'Agregar epígrafe' : ' '}
+    </div>
   );
 
   return (

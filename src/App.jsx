@@ -44,6 +44,7 @@ function Cuaderno({ raiz, sesion }) {
       <Lateral
         ruta={ruta}
         indice={indice}
+        cuaderno={cuaderno}
         abierto={lateral}
         onCerrar={() => setLateral(false)}
         pie={!sesion.embebida && (
@@ -53,10 +54,11 @@ function Cuaderno({ raiz, sesion }) {
         )}
       />
       <main className="principal">
-        <button type="button" className="boton-lateral" aria-label={lateral ? 'Ocultar días' : 'Mostrar días'} aria-expanded={lateral} onClick={() => setLateral((v) => !v)}>
+        <button type="button" className="boton-lateral" aria-label={lateral ? 'Ocultar el índice' : 'Mostrar el índice'} aria-expanded={lateral} onClick={() => setLateral((v) => !v)}>
           <Icono nombre="menu" />
         </button>
-        {ruta.vista === 'dia' && <Pagina key={ruta.fecha} cuaderno={cuaderno} fecha={ruta.fecha} indice={indice} />}
+        {ruta.vista === 'dia' && <Pagina key={ruta.fecha} cuaderno={cuaderno} id={ruta.fecha} indice={indice} />}
+        {ruta.vista === 'pagina' && <Pagina key={`p:${ruta.id}`} cuaderno={cuaderno} id={ruta.id} indice={indice} />}
         {ruta.vista === 'pendientes' && <Pendientes cuaderno={cuaderno} indice={indice} />}
         {ruta.vista === 'hoja' && <Hoja cuaderno={cuaderno} indice={indice} />}
       </main>

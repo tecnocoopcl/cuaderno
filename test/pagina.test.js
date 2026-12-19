@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { escribirPagina, etiquetas, leerPagina, rutaMedio, tipoDeMedio } from '../src/cuaderno/pagina.js';
+import { carpetaMedios, escribirPagina, esSuelta, etiquetas, leerPagina, nombreDePagina, rutaMedio, tipoDeMedio } from '../src/cuaderno/pagina.js';
 
 const sinId = (bloques) => bloques.map(({ id: _id, ...b }) => b);
 
@@ -59,4 +59,20 @@ test('etiquetas', () => {
 
 test('ruta de un medio nuevo', () => {
   assert.equal(rutaMedio('2026-12-17', new Date(2026, 11, 17, 9, 5, 3), 'sonido', 'webm'), 'medios/2026-12-17/090503-sonido.webm');
+});
+
+test('páginas sueltas: el nombre sirve de archivo y de título', () => {
+  assert.equal(nombreDePagina('  Ideas   sueltas '), 'Ideas sueltas');
+  for (const malo of ['', '   ', 'a/b', 'a\\b', '.oculta', '2026-12-19', 'x'.repeat(81)]) assert.equal(nombreDePagina(malo), null, malo);
+  assert.equal(esSuelta('Ideas'), true);
+  assert.equal(esSuelta('2026-12-19'), false);
+  const md = '# Ideas\n\n- [ ] Postular\n- Una idea con **negrita** y [un enlace](https://ejemplo.cl)\n  - con sublista\n';
+  assert.equal(escribirPagina('Ideas', leerPagina(md)), md);
+});
+
+test('los medios de una página suelta van a su carpeta, con el día en el nombre', () => {
+  assert.equal(carpetaMedios('Plan Académico'), 'pagina-plan-academico');
+  const t = new Date(2026, 11, 19, 9, 5, 7);
+  assert.equal(rutaMedio('Plan Académico', t, 'imagen', 'jpg'), 'medios/pagina-plan-academico/20261219-090507-imagen.jpg');
+  assert.equal(rutaMedio('2026-12-19', t, 'sonido', 'webm'), 'medios/2026-12-19/090507-sonido.webm');
 });

@@ -1,10 +1,11 @@
 import { getContainedResourceUrlAll, getSolidDataset } from '@inrupt/solid-client';
 import { alCambiarPod, podFetch, vigilarEnPod } from './solid';
-import { esFecha } from '../cuaderno/pagina';
+import { esFecha, nombreDePagina } from '../cuaderno/pagina';
 
-// El cuaderno en el pod: Documentos/Cuaderno/ con un AAAA-MM-DD.md por día y
-// los medios en medios/AAAA-MM-DD/. La app trabaja con fechas y rutas
-// relativas; las URLs del pod solo aparecen aquí.
+// El cuaderno en el pod: Documentos/Cuaderno/ con un AAAA-MM-DD.md por día,
+// un Nombre.md por página suelta y los medios en medios/<carpeta>/. La app
+// trabaja con ids (fecha o nombre) y rutas relativas; las URLs del pod solo
+// aparecen aquí.
 
 // Lecturas siempre al servidor: los contenedores del pod no mandan
 // Cache-Control y el navegador puede reusar un listado viejo. La cabecera es
@@ -30,22 +31,31 @@ export function crearCuaderno(raiz) {
   const url = (ruta) => base + ruta.split('/').map(encodeURIComponent).join('/');
   const urlDia = (fecha) => url(`${fecha}.md`);
 
-  /** Fechas con página, de la más nueva a la más vieja. */
-  async function listarDias() {
+  /**
+   * Lo que hay en el cuaderno: { dias, sueltas }. Días de la más nueva a la
+   * más vieja; páginas sueltas por nombre.
+   */
+  async function listar() {
+    let nombres;
     try {
       const dataset = await getSolidDataset(base, { fetch: fetchFresco });
-      return getContainedResourceUrlAll(dataset)
+      nombres = getContainedResourceUrlAll(dataset)
         .map((u) => decodeURIComponent(u.slice(base.length)))
-        .filter((n) => n.endsWith('.md') && esFecha(n.slice(0, -3)))
-        .map((n) => n.slice(0, -3))
-        .sort()
-        .reverse();
+        .filter((n) => n.endsWith('.md') && !n.includes('/'))
+        .map((n) => n.slice(0, -3));
     } catch (err) {
       // La carpeta todavía no existe: se crea con la primera página.
-      if (err?.statusCode === 404 || err?.response?.status === 404 || /404/.test(err?.message)) return [];
+      if (err?.statusCode === 404 || err?.response?.status === 404 || /404/.test(err?.message)) return { dias: [], sueltas: [] };
       throw err;
     }
+    return {
+      dias: nombres.filter(esFecha).sort().reverse(),
+      sueltas: nombres.filter((n) => !esFecha(n) && nombreDePagina(n) === n).sort((a, b) => a.localeCompare(b, 'es')),
+    };
   }
+
+  /** Fechas con página, de la más nueva a la más vieja. */
+  const listarDias = async () => (await listar()).dias;
 
   /** { texto, etag } o null si el día no tiene página. */
   async function leerDia(fecha) {
@@ -113,17 +123,17 @@ export function crearCuaderno(raiz) {
     vigilarEnPod([base, ...fechas.map(urlDia)]);
   }
 
-  /** fn(fechas): días cuya página cambió en el pod. */
+  /** fn(ids): días y páginas sueltas cuyo archivo cambió en el pod. */
   function alCambiar(fn) {
     return alCambiarPod((urls) => {
       const fechas = urls
         .filter((u) => u.startsWith(base))
         .map((u) => decodeURIComponent(u.slice(base.length)))
-        .filter((n) => n.endsWith('.md'))
+        .filter((n) => n.endsWith('.md') && !n.includes('/'))
         .map((n) => n.slice(0, -3));
       if (fechas.length) fn(fechas);
     });
   }
 
-  return { base, url, listarDias, leerDia, guardarDia, subirMedio, borrarMedio, leerMedio, recordarMedio, vigilar, alCambiar };
+  return { base, url, listar, listarDias, leerDia, guardarDia, subirMedio, borrarMedio, leerMedio, recordarMedio, vigilar, alCambiar };
 }

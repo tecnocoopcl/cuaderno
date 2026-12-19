@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { esMedio, etiquetaCorta, tituloDia } from '../cuaderno/pagina';
-import { hrefDia, Link } from '../ruta';
+import { esMedio, etiquetaDe, tituloDe } from '../cuaderno/pagina';
+import { hrefDe, Link } from '../ruta';
 import { Medio } from './Medio';
 
 // Hoja de contacto: todos los medios del cuaderno en un mosaico, del más
@@ -47,10 +47,10 @@ export function Hoja({ cuaderno, indice }) {
         <ul className="hoja">
           {visibles.map((m) => (
             <li key={`${m.fecha}:${m.bloque.ruta}`}>
-              <Link href={hrefDia(m.fecha)} className="hoja__cuadro" title={`${tituloDia(m.fecha)}${m.bloque.hora ? `, ${m.bloque.hora}` : ''}`}>
+              <Link href={hrefDe(m.fecha)} className="hoja__cuadro" title={`${tituloDe(m.fecha)}${m.bloque.hora ? `, ${m.bloque.hora}` : ''}`}>
                 <Medio cuaderno={cuaderno} bloque={m.bloque} miniatura />
                 <span className="hoja__pie">
-                  <span>{etiquetaCorta(m.fecha)}{m.bloque.hora ? ` · ${m.bloque.hora}` : ''}</span>
+                  <span>{etiquetaDe(m.fecha)}{m.bloque.hora ? ` · ${m.bloque.hora}` : ''}</span>
                   {m.bloque.texto && <span className="hoja__epigrafe">{m.bloque.texto}</span>}
                 </span>
               </Link>
