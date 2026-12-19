@@ -18,7 +18,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout todavía no trae repos SHA-256: se clona a mano
+      # (el repo es público; git detecta solo el formato).
+      - run: |
+          git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY.git" .
+          git checkout -q "$GITHUB_SHA"
 
       - uses: actions/setup-node@v4
         with:
